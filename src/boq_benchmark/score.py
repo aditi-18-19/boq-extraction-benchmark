@@ -18,14 +18,26 @@ def score(truth: list[dict], predictions: list[dict]) -> dict:
         raise ValueError("Ground truth is empty")
     if len(predictions) != len(truth):
         raise ValueError(f"Expected {len(truth)} predictions; got {len(predictions)}")
+    normalized = []
+    json_valid = []
+    for prediction in predictions:
+        if "parsed" in prediction:
+            parsed = prediction["parsed"]
+            valid = isinstance(parsed, dict)
+            normalized.append(parsed if valid else {})
+            json_valid.append(valid)
+        else:
+            normalized.append(prediction)
+            json_valid.append(True)
     field_accuracy = {
-        field: sum(pred.get(field) == row.get(field) for row, pred in zip(truth, predictions)) / len(truth)
+        field: sum(pred.get(field) == row.get(field) for row, pred in zip(truth, normalized)) / len(truth)
         for field in FIELDS
     }
     exact_rows = sum(all(pred.get(field) == row.get(field) for field in FIELDS)
-                     for row, pred in zip(truth, predictions))
+                     for row, pred in zip(truth, normalized))
     return {
         "rows": len(truth),
+        "json_validity_rate": sum(json_valid) / len(json_valid),
         "field_accuracy": field_accuracy,
         "mean_field_accuracy": sum(field_accuracy.values()) / len(FIELDS),
         "full_row_exact_accuracy": exact_rows / len(truth),

@@ -55,7 +55,7 @@ Example:
 
 ## Metrics and limits
 
-The scorer reports per-field exact accuracy, full-row exact accuracy, JSON validity, and the number of compared rows. Exact string comparison is intentionally strict; normalization should be specified and versioned before it is introduced. Latency and cost are recorded by inference runners because they cannot be inferred reliably from prediction text alone.
+The scorer reports per-field exact accuracy, full-row exact accuracy, JSON validity, and the number of compared rows. To include invalid model outputs, store each prediction as a JSON object with `raw_output` and `parsed` fields; set `parsed` to `null` when parsing fails. Exact string comparison is intentionally strict; normalization should be specified and versioned before it is introduced. Latency and cost are recorded by inference runners because they cannot be inferred reliably from prediction text alone.
 
 The benchmark's conclusions will only apply to the collected documents, labeling rules, model versions, prompts, and compute prices. OCR quality and document-level split leakage must be reported as limitations.
 
