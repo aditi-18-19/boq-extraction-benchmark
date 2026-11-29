@@ -1,0 +1,1 @@
+Store one JSON object per line in rows.jsonl. Preserve raw source values, cite PDF filename and 1-based page number, and assign each PDF wholly to train or eval. Do not place evaluation examples in prompts or training data.

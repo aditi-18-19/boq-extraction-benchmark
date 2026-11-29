@@ -220,3 +220,13 @@ __marimo__/
 data/raw_pdfs/*.pdf
 
 .env
+
+# Generated corpus text and credentials
+.env
+.env.*
+!.env.example
+data/raw_pdfs/*.pdf
+data/processed/*.jsonl
+data/processed/**/*.jsonl
+results/predictions/*
+!results/predictions/.gitkeep

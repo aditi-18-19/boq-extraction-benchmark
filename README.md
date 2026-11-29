@@ -1,36 +1,68 @@
-# BOQ Extraction Benchmark: Fine-Tuning vs. Frontier Models
+# BOQ Extraction Benchmark
 
-## Problem Statement
+## Problem
 
-Construction tender documents in India are a pain to work with programmatically — Bills of Quantities come as PDFs with merged table cells, inconsistent unit notation (cu.m vs Cum vs m³), and item descriptions that run straight into item codes with no clean delimiter between them. Anyone who's actually opened one of these knows manual extraction doesn't scale past a handful of documents, and yet a lot of construction and infra firms still process them by hand or with brittle regex scripts that break the moment a table layout changes. This project asks a narrow, practical question: given a real BOQ table, can a small model you can run locally (1-3B parameters, fine-tuned with LoRA) match a frontier model like GPT-4o-mini or Gemini Flash on structured extraction — and if so, at what fraction of the cost? I built a labeled dataset of roughly 100-150 rows pulled from real government tender PDFs (CPWD, state PWD e-procurement portals), ran zero-shot and few-shot baselines on the small model *before* touching it, then fine-tuned it and compared every approach on field-level accuracy, JSON validity rate, latency, and cost per 1000 documents. My background is in civil engineering, not computer science, so part of the motivation here was personal too — I wanted to see whether a model trained on a few hundred examples could actually pick up on the rate/unit/quantity relationships in a BOQ the way I do when I skim one myself.
+This project measures when a small, locally fine-tuned language model is a better choice than hosted models for extracting structured bill-of-quantities (BOQ) line items. We compare field accuracy, valid JSON output, latency, and estimated cost on a held-out set of manually verified rows. The benchmark keeps source-document provenance and separates training and evaluation data by PDF to reduce leakage.
 
-## Project Structure
+## Current status
 
-\`\`\`
-data/raw_pdfs/         - Source tender PDFs (not committed, see .gitignore)
-data/ground_truth/     - Manually labeled JSON extraction pairs
-data/processed/        - Cleaned/formatted training data for fine-tuning
-notebooks/             - Kaggle/Colab notebooks (data prep, training, eval)
-src/                   - Reusable scripts (extraction, eval metrics, etc.)
-results/               - CSVs, charts, final comparison tables
-\`\`\`
+The starter scaffold now has a first-pass corpus of 55 supplied PDF files (53 unique after exact-hash deduplication), covering 1,428 unique pages. Initial text inspection found 46 fully searchable PDFs, 5 mixed text/image PDFs, and 2 image-only PDFs. Tesseract OCR was run on 69 image-only pages in candidate BOQs; 53 produced text and all OCR pages remain flagged for manual review. One 167-page image-only file is a general construction contract conditions manual, not a BOQ source, and is excluded from the candidate row set. These are triage counts, not a manual quality review; table layouts still need inspection. Source portal and download dates were not included with the archive and remain blank in `data/sources.csv`.
 
-## Status
+No verified labels, model runs, or measured results are present yet. Exact duplicate source files are retained for traceability and marked in the inventory. Results must be added only after running the benchmark; no performance claims are assumed.
 
-🚧 In progress — currently in Phase 1 (data sourcing).
+## Project layout
 
-## Method (short version)
+```text
+data/
+  raw_pdfs/       Original source PDFs
+  processed/      Extracted page text and review chunks
+  ground_truth/   Manually verified rows and split assignments
+notebooks/        Optional exploratory analysis
+src/boq_benchmark/
+results/          Run logs, comparison CSV, and chart
+```
 
-1. Source ~150-300 pages of real Indian tender/BOQ PDFs.
-2. Manually label a subset into clean JSON (bootstrapped using GPT-4o-mini/Gemini for a first pass, then hand-corrected).
-3. Benchmark zero-shot and few-shot performance of frontier models and a small open model, before any fine-tuning.
-4. Fine-tune the small model (Qwen2.5-1.5B, LoRA via Unsloth) on the labeled training split.
-5. Compare all approaches on the same held-out eval set: field-level accuracy, JSON validity, latency, cost per 1000 docs.
+## Setup
 
-## Results
+Requires Python 3.10 or newer.
 
-_(To be filled in — see \`results/final_comparison.csv\` and the accuracy-vs-cost chart once evaluation is complete.)_
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
 
-## License
+Copy `.env.example` to `.env` only if using hosted APIs. Keep keys out of source control. A Kaggle account/GPU is optional; local CPU work can handle PDF extraction and scoring.
 
-MIT
+## Workflow
+
+1. Source PDFs supplied for this first pass are in `data/raw_pdfs/`; record their portal and download date in `data/sources.csv` when known.
+2. Page-level text for the supplied corpus is in `data/processed/`. Pages include a `text_origin` field (`embedded_text`, `tesseract_ocr`, or `none`) and OCR pages remain flagged for manual review.
+3. Create labels from the source PDFs, not model output alone. Use `data/ground_truth/rows.jsonl` with one row per BOQ line and include `source_pdf`, `page`, and `split` (`train` or `eval`). Keep every PDF in one split.
+4. Generate model predictions into JSONL files under `results/predictions/`, preserving one output per labeled row and recording model/prompt versions.
+5. Run `python -m boq_benchmark score --truth data/ground_truth/rows.jsonl --predictions results/predictions/<run>.jsonl --output results/<run>_metrics.json`.
+6. Compare runs only when they use the same evaluation rows and scoring rules. Record latency and actual API/GPU costs alongside the computed metrics.
+
+## Label format
+
+Each JSONL object has `item_no`, `description`, `unit`, `quantity`, `rate`, `amount`, `source_pdf`, `page`, and `split`. Missing extraction fields use JSON `null`; keep source units and numeric values as printed. `source_pdf`, `page`, and `split` are provenance/evaluation metadata, not extracted BOQ fields.
+
+Example:
+
+```json
+{"item_no":"2.3","description":"Providing and laying M25 grade RCC...","unit":"cu.m","quantity":145.6,"rate":6200,"amount":902720,"source_pdf":"sample.pdf","page":4,"split":"train"}
+```
+
+## Metrics and limits
+
+The scorer reports per-field exact accuracy, full-row exact accuracy, JSON validity, and the number of compared rows. Exact string comparison is intentionally strict; normalization should be specified and versioned before it is introduced. Latency and cost are recorded by inference runners because they cannot be inferred reliably from prediction text alone.
+
+The benchmark's conclusions will only apply to the collected documents, labeling rules, model versions, prompts, and compute prices. OCR quality and document-level split leakage must be reported as limitations.
+
+## Data provenance
+
+See `data/sources.csv`. Only use documents that are publicly accessible or that you have permission to process. Preserve the original files and cite the portal/source in the provenance log.
+
+## Interview walkthrough
+
+To be completed after results exist: state the question, explain the document-level split and manual labels, compare measured quality/cost/latency, then describe failure cases and limitations.
